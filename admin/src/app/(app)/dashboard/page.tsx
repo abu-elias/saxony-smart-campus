@@ -8,9 +8,13 @@ import {
 } from 'recharts';
 
 type Dashboard = {
-  totals: { students: number; doctors: number; rooms: number; sessionsToday: number };
-  attendanceRateToday: number;
-  atRiskCount: number;
+  students: number;
+  doctors: number;
+  sections: number;
+  rooms: number;
+  atRiskOpen: number;
+  sessionsToday: number;
+  presentToday: number;
 };
 
 type ChartPoint = { date: string; rate: number };
@@ -32,10 +36,13 @@ export default function DashboardPage() {
         <p className="text-sm text-muted-foreground">Welcome to the Saxony Smart Campus admin console.</p>
       </div>
       <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-        <Stat label="Students" value={totalsQ.data?.totals.students} />
-        <Stat label="Doctors" value={totalsQ.data?.totals.doctors} />
-        <Stat label="Rooms" value={totalsQ.data?.totals.rooms} />
-        <Stat label="Sessions today" value={totalsQ.data?.totals.sessionsToday} />
+        <Stat label="Students" value={totalsQ.data?.students} />
+        <Stat label="Doctors" value={totalsQ.data?.doctors} />
+        <Stat label="Rooms" value={totalsQ.data?.rooms} />
+        <Stat label="Sessions today" value={totalsQ.data?.sessionsToday} />
+        <Stat label="Sections" value={totalsQ.data?.sections} />
+        <Stat label="Present today" value={totalsQ.data?.presentToday} />
+        <Stat label="At-risk (open)" value={totalsQ.data?.atRiskOpen} />
       </div>
       <Card className="p-6">
         <div className="mb-4">
