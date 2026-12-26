@@ -46,8 +46,9 @@ export default function UsersPage() {
   const save = useMutation({
     mutationFn: async (input: UserForm) => {
       if (modal.editing) {
-        const { password: _password, ...rest } = input;
+        const { password: _password, role: _role, ...rest } = input;
         void _password;
+        void _role;
         return (await api.patch(`/users/${modal.editing.id}`, rest)).data;
       }
       return (await api.post('/users', input)).data;

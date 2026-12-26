@@ -38,7 +38,20 @@ class AuthNotifier extends StateNotifier<AuthUser?> {
   }
 
   Future<void> _restore() async {
-    // We don't deserialize the user from storage — caller refetches profile.
+    final token = await _storage.read(key: 'accessToken');
+    if (token == null || token.isEmpty) return;
+    final api = ref.read(apiProvider);
+    try {
+      final r = await api.dio.get('/me');
+      final data = r.data['data'] as Map<String, dynamic>?;
+      if (data != null) {
+        state = AuthUser.fromJson(data);
+      }
+    } catch (_) {
+      await _storage.delete(key: 'accessToken');
+      await _storage.delete(key: 'refreshToken');
+      state = null;
+    }
   }
 
   Future<({bool requires2fa, String? error})> login(

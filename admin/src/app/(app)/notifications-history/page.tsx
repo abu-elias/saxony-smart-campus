@@ -14,8 +14,8 @@ interface Notification {
   title: string;
   body?: string;
   type?: string;
-  readAt?: string | null;
-  createdAt: string;
+  isRead?: boolean;
+  sentAt: string;
 }
 
 export default function NotificationsHistoryPage() {
@@ -81,13 +81,13 @@ export default function NotificationsHistoryPage() {
               {q.data?.items.map((n, i) => (
                 <Tr key={n.id} index={i}>
                   <Td className="font-medium">
-                    {!n.readAt && <Bell className="mr-1 inline h-3 w-3 text-seu-red" />}
+                    {!n.isRead && <Bell className="mr-1 inline h-3 w-3 text-seu-red" />}
                     {n.title}
                   </Td>
                   <Td className="text-[12.5px] text-muted-foreground">{n.body ?? '—'}</Td>
-                  <Td className="text-[11.5px] tabnum text-muted-foreground">{new Date(n.createdAt).toLocaleString()}</Td>
+                  <Td className="text-[11.5px] tabnum text-muted-foreground">{new Date(n.sentAt).toLocaleString()}</Td>
                   <Td className="text-right">
-                    {!n.readAt && (
+                    {!n.isRead && (
                       <button onClick={() => markOne.mutate(n.id)} className="mr-1 rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground" aria-label="Mark read">
                         <Check className="h-3.5 w-3.5" />
                       </button>

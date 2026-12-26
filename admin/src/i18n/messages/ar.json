@@ -48,6 +48,7 @@
     "schedule": "الجدول",
     "attendance": "الحضور",
     "atRisk": "المعرضون للحرمان",
+    "leaveRequests": "طلبات الإجازة",
     "notifications": "الإشعارات",
     "analytics": "التحليلات",
     "designSystem": "نظام التصميم",
@@ -159,6 +160,19 @@
     "missedSessions": "جلسات فائتة",
     "empty": "لا يوجد طلاب معرضون للحرمان.",
     "sendAlert": "إرسال تنبيه"
+  },
+  "leave": {
+    "title": "طلبات الإجازة",
+    "subtitle": "مراجعة طلبات الأعذار والغياب للطلاب",
+    "dates": "التواريخ",
+    "reason": "السبب",
+    "note": "ملاحظة المراجع",
+    "pending": "قيد المراجعة",
+    "approved": "مقبول",
+    "rejected": "مرفوض",
+    "approve": "قبول",
+    "reject": "رفض",
+    "empty": "لا توجد طلبات إجازة بعد."
   },
   "notifications": {
     "title": "الإشعارات",

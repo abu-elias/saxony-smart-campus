@@ -4,7 +4,9 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../core/auth_state.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/seu/live_counter.dart';
 import '../../widgets/seu/qr_display.dart';
@@ -12,25 +14,25 @@ import '../../widgets/seu/status_chip.dart';
 
 /// Doctor's active-lecture screen.
 ///
-/// Shows: subject + section + room header, large rotating QR with countdown
-/// ring, live counter (flip animation), tab bar (Present | Absent), real-time
-/// student feed sliding in from the right with green flash, and an "End
-/// lecture" CTA at the bottom.
-///
-/// This is presentation-only — wires would be a small refactor: hook
-/// `_qrPayload` into the live socket stream from `attendance.gateway` and
-/// `_present`/`_absent` into the session feed.
+/// When [sessionId] is supplied (the normal flow from DoctorHomeScreen),
+/// polls `/attendance/session/:id/qr` for rotating QR tokens, polls
+/// `/attendance/session/:id/live` for real-time counts and attendee rows,
+/// and posts `/attendance/session/:id/end` when closing the lecture.
 class ActiveSessionScreen extends ConsumerStatefulWidget {
   const ActiveSessionScreen({
     super.key,
     required this.subject,
     required this.section,
     required this.room,
+    this.sessionId,
+    this.initialQrPayload,
   });
 
   final String subject;
   final String section;
   final String room;
+  final String? sessionId;
+  final String? initialQrPayload;
 
   @override
   ConsumerState<ActiveSessionScreen> createState() => _ActiveSessionScreenState();
@@ -39,9 +41,11 @@ class ActiveSessionScreen extends ConsumerStatefulWidget {
 class _ActiveSessionScreenState extends ConsumerState<ActiveSessionScreen>
     with SingleTickerProviderStateMixin {
   Timer? _ticker;
+  Timer? _livePoller;
   int _seconds = 30;
-  String _qrPayload = 'demo:0';
+  late String _qrPayload = widget.initialQrPayload ?? 'demo:0';
   int _expectedTotal = 45;
+  bool _ending = false;
   final List<_Entry> _present = [];
   final List<_Entry> _absent = [];
   late final TabController _tab =
@@ -51,34 +55,138 @@ class _ActiveSessionScreenState extends ConsumerState<ActiveSessionScreen>
   @override
   void initState() {
     super.initState();
-    _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
-      setState(() {
-        if (_seconds > 1) {
-          _seconds -= 1;
-        } else {
-          _seconds = 30;
-          _qrPayload = 'demo:${DateTime.now().millisecondsSinceEpoch}';
-        }
-        // Demo: occasionally a student arrives.
-        if (_rng.nextDouble() < 0.18 && _present.length < _expectedTotal) {
-          _present.insert(
-            0,
-            _Entry(
-              id: 'STU-${1000 + _present.length}',
-              name: _names[_present.length % _names.length],
-              tone: _rng.nextDouble() < 0.85
-                  ? AttendanceTone.present
-                  : AttendanceTone.late,
-            ),
-          );
-        }
+    final sid = widget.sessionId;
+    if (sid != null && sid.isNotEmpty) {
+      _refreshLive(sid);
+      if (widget.initialQrPayload == null) {
+        _refreshQr(sid);
+      }
+      _livePoller = Timer.periodic(
+        const Duration(seconds: 4),
+        (_) => _refreshLive(sid),
+      );
+      _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (!mounted) return;
+        setState(() {
+          if (_seconds > 1) {
+            _seconds -= 1;
+          } else {
+            _seconds = 30;
+            _refreshQr(sid);
+          }
+        });
       });
-    });
+    } else {
+      // Fallback preview mode when opened without a backend session.
+      _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (!mounted) return;
+        setState(() {
+          if (_seconds > 1) {
+            _seconds -= 1;
+          } else {
+            _seconds = 30;
+            _qrPayload = 'demo:${DateTime.now().millisecondsSinceEpoch}';
+          }
+          if (_rng.nextDouble() < 0.18 && _present.length < _expectedTotal) {
+            _present.insert(
+              0,
+              _Entry(
+                id: 'STU-${1000 + _present.length}',
+                name: _names[_present.length % _names.length],
+                tone: _rng.nextDouble() < 0.85
+                    ? AttendanceTone.present
+                    : AttendanceTone.late,
+              ),
+            );
+          }
+        });
+      });
+    }
+  }
+
+  Future<void> _refreshQr(String sid) async {
+    try {
+      final api = ref.read(apiProvider);
+      final r = await api.dio.get('/attendance/session/$sid/qr');
+      final data = r.data['data'] as Map<String, dynamic>?;
+      if (!mounted || data == null) return;
+      final payload = data['payload'] as String?;
+      final refreshIn = data['refreshIn'] as num?;
+      setState(() {
+        if (payload != null) _qrPayload = payload;
+        if (refreshIn != null && refreshIn > 0) _seconds = refreshIn.toInt();
+      });
+    } catch (_) {/* keep existing QR until next tick */}
+  }
+
+  Future<void> _refreshLive(String sid) async {
+    try {
+      final api = ref.read(apiProvider);
+      final r = await api.dio.get('/attendance/session/$sid/live');
+      final data = r.data['data'] as Map<String, dynamic>?;
+      if (!mounted || data == null) return;
+      final counts = data['counts'] as Map<String, dynamic>? ?? const {};
+      final records = data['records'] as List<dynamic>? ?? const [];
+      final present = <_Entry>[];
+      final absent = <_Entry>[];
+      for (final raw in records) {
+        final m = raw as Map<String, dynamic>;
+        final student = m['student'] as Map<String, dynamic>? ?? const {};
+        final user = student['user'] as Map<String, dynamic>? ?? const {};
+        final status = (m['status'] as String? ?? 'present').toLowerCase();
+        final entry = _Entry(
+          id: (student['studentId'] ?? m['studentId'] ?? '') as String,
+          name: (user['name'] ?? 'Student') as String,
+          tone: status == 'late'
+              ? AttendanceTone.late
+              : status == 'absent'
+                  ? AttendanceTone.absent
+                  : AttendanceTone.present,
+        );
+        if (status == 'absent') {
+          absent.add(entry);
+        } else {
+          present.add(entry);
+        }
+      }
+      final total = (counts['total'] as num?)?.toInt() ?? 0;
+      setState(() {
+        _present
+          ..clear()
+          ..addAll(present);
+        _absent
+          ..clear()
+          ..addAll(absent);
+        if (total > 0) _expectedTotal = total;
+      });
+    } catch (_) {/* ignore transient network errors */}
+  }
+
+  Future<void> _endLecture() async {
+    final sid = widget.sessionId;
+    if (sid == null || sid.isEmpty) {
+      if (mounted) Navigator.of(context).maybePop();
+      return;
+    }
+    setState(() => _ending = true);
+    try {
+      final api = ref.read(apiProvider);
+      await api.dio.post('/attendance/session/$sid/end');
+      if (mounted) context.go('/doctor/today');
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Failed to end session: $e')),
+      );
+    } finally {
+      if (mounted) setState(() => _ending = false);
+    }
   }
 
   @override
   void dispose() {
     _ticker?.cancel();
+    _livePoller?.cancel();
     _tab.dispose();
     super.dispose();
   }
@@ -207,8 +315,8 @@ class _ActiveSessionScreenState extends ConsumerState<ActiveSessionScreen>
                 width: double.infinity,
                 child: FilledButton.icon(
                   icon: const Icon(Icons.stop_circle_outlined),
-                  onPressed: () => Navigator.of(context).maybePop(),
-                  label: const Text('End lecture'),
+                  onPressed: _ending ? null : _endLecture,
+                  label: Text(_ending ? 'Ending…' : 'End lecture'),
                 ),
               ),
             ),

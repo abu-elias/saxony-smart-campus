@@ -3,10 +3,11 @@
 import { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { io, type Socket } from 'socket.io-client';
-import { Activity, Radio, Users } from 'lucide-react';
+import { Activity, Download, Radio, Users } from 'lucide-react';
 import { Button, Card, CardContent, CardHeader, CardTitle, Input, Label } from '@/components/ui';
-import { FlipCounter, PageHeader, StatusBadge } from '@/components/seu';
-import { getAccessToken } from '@/lib/api';
+import { FlipCounter, PageHeader, StatusBadge, useToast } from '@/components/seu';
+import { api, getAccessToken } from '@/lib/api';
+import { downloadCsv } from '@/lib/export-csv';
 import { cn } from '@/lib/utils';
 
 const SOCKET_URL = process.env.NEXT_PUBLIC_SOCKET_URL ?? 'http://localhost:3000';
@@ -27,11 +28,30 @@ function statusTone(s: Event['status']): StatusTone {
 }
 
 export default function AttendanceLivePage() {
+  const { push } = useToast();
   const [sessionId, setSessionId] = useState('');
   const [active, setActive] = useState(false);
   const [events, setEvents] = useState<Event[]>([]);
   const [count, setCount] = useState(0);
   const [connected, setConnected] = useState(false);
+  const [exporting, setExporting] = useState(false);
+
+  async function handleExportCsv() {
+    if (!sessionId.trim()) return;
+    setExporting(true);
+    try {
+      const res = await api.get<string>(`/reports/session/${encodeURIComponent(sessionId.trim())}`, {
+        params: { format: 'csv' },
+        responseType: 'text',
+      });
+      downloadCsv(`session-${sessionId.trim()}.csv`, typeof res.data === 'string' ? res.data : String(res.data));
+      push({ tone: 'success', title: 'Report exported' });
+    } catch {
+      push({ tone: 'error', title: 'Export failed', description: 'Check the session ID and try again.' });
+    } finally {
+      setExporting(false);
+    }
+  }
 
   useEffect(() => {
     if (!active || !sessionId) return;
@@ -57,6 +77,16 @@ export default function AttendanceLivePage() {
       <PageHeader
         title="Attendance — Live"
         description="Watch scans land in real time as students check in."
+        actions={
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={!sessionId.trim() || exporting}
+            onClick={handleExportCsv}
+          >
+            <Download className="h-3.5 w-3.5" /> {exporting ? 'Exporting…' : 'Export CSV'}
+          </Button>
+        }
       />
 
       <div className="grid gap-3 lg:grid-cols-3">
@@ -132,7 +162,7 @@ export default function AttendanceLivePage() {
             </div>
           </CardHeader>
           <CardContent className="p-0">
-            <ul className="divide-y divide-border/60">
+            <ul className="divide-y divide-border/60" aria-live="polite" aria-relevant="additions" aria-label="Live attendance scans">
               {events.length === 0 && (
                 <li className="p-8 text-center text-[12.5px] text-muted-foreground">
                   Waiting for scans…

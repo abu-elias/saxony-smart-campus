@@ -103,6 +103,16 @@ export class LeaveRequestsService {
         reviewerNote: note ?? null,
       },
     });
+    if (decision === 'approved' && lr.sessionId) {
+      await this.prisma.attendanceRecord.updateMany({
+        where: { sessionId: lr.sessionId, studentId: lr.studentId },
+        data: {
+          status: 'excused',
+          isManual: true,
+          manualReason: note ? `Approved leave request: ${note}` : 'Approved leave request',
+        },
+      });
+    }
     await this.audit.record({
       universityId,
       actorId,

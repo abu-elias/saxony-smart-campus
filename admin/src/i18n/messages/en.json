@@ -48,6 +48,7 @@
     "schedule": "Schedule",
     "attendance": "Attendance",
     "atRisk": "At-Risk",
+    "leaveRequests": "Leave Requests",
     "notifications": "Notifications",
     "analytics": "Analytics",
     "designSystem": "Design System",
@@ -159,6 +160,19 @@
     "missedSessions": "Missed sessions",
     "empty": "No at-risk students.",
     "sendAlert": "Send alert"
+  },
+  "leave": {
+    "title": "Leave Requests",
+    "subtitle": "Review student excused absence requests",
+    "dates": "Dates",
+    "reason": "Reason",
+    "note": "Reviewer note",
+    "pending": "Pending",
+    "approved": "Approved",
+    "rejected": "Rejected",
+    "approve": "Approve",
+    "reject": "Reject",
+    "empty": "No leave requests yet."
   },
   "notifications": {
     "title": "Notifications",

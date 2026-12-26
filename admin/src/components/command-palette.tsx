@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import * as Dialog from '@radix-ui/react-dialog';
 import {
   AlertTriangle, BarChart3, Bell, BookOpen, Building2, CalendarRange, ClipboardCheck,
-  GraduationCap, History, KeyRound, Layers, LayoutDashboard, Search, Settings, Shield, Users, UserSquare,
+  GraduationCap, History, KeyRound, Layers, LayoutDashboard, Search, Settings, Shield, Users, UserSquare, FileCheck2,
 } from 'lucide-react';
 import { useT } from '@/i18n/i18n';
 import { cn } from '@/lib/utils';
@@ -35,6 +35,7 @@ export function CommandPalette() {
       { id: 'sch', href: '/schedule', label: t('nav.schedule'), icon: CalendarRange, group: 'Pages' },
       { id: 'att', href: '/attendance', label: t('nav.attendance'), icon: ClipboardCheck, group: 'Pages' },
       { id: 'risk', href: '/at-risk', label: t('nav.atRisk'), icon: AlertTriangle, group: 'Pages' },
+      { id: 'lvr', href: '/leave-requests', label: t('nav.leaveRequests'), icon: FileCheck2, group: 'Pages' },
       { id: 'not', href: '/notifications', label: t('nav.notifications'), icon: Bell, group: 'Pages' },
       { id: 'noth', href: '/notifications-history', label: `${t('nav.notifications')} — ${t('notifications.history')}`, icon: History, group: 'Pages' },
       { id: 'ana', href: '/analytics', label: t('nav.analytics'), icon: BarChart3, group: 'Pages' },

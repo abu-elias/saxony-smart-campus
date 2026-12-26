@@ -192,7 +192,7 @@ class SeuTheme {
         titleTextStyle: text.titleLarge?.copyWith(color: SeuColors.white),
         iconTheme: const IconThemeData(color: SeuColors.white),
       ),
-      cardTheme: CardTheme(
+      cardTheme: CardThemeData(
         color: SeuColors.white,
         elevation: 0,
         margin: EdgeInsets.zero,
@@ -301,7 +301,7 @@ class SeuTheme {
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: SeuRadius.mdR),
       ),
-      dialogTheme: DialogTheme(
+      dialogTheme: DialogThemeData(
         backgroundColor: SeuColors.white,
         shape: RoundedRectangleBorder(borderRadius: SeuRadius.xlR),
       ),

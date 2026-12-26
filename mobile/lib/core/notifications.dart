@@ -101,9 +101,12 @@ class PushNotificationService {
 
   Future<void> _registerToken(ApiClient api, String token) async {
     try {
-      await api.dio.post('/me/devices', data: {
+      final platform = kIsWeb
+          ? 'web'
+          : (defaultTargetPlatform == TargetPlatform.iOS ? 'ios' : 'android');
+      await api.dio.post('/me/push-token', data: {
         'token': token,
-        'platform': defaultTargetPlatform.name.toLowerCase(),
+        'platform': platform,
       });
     } catch (e) {
       // Soft-fail — the user can still receive push when the token rotates.

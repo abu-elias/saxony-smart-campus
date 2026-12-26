@@ -3,8 +3,9 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Send, X } from 'lucide-react';
+import { Download, Send, X } from 'lucide-react';
 import { api, unwrapPaginated } from '@/lib/api';
+import { exportRowsToCsv } from '@/lib/export-csv';
 import {
   Button, Card, CardContent, CardDescription, CardHeader, CardTitle,
   FilterChip, Input, Label, Td, Textarea, Th, Toolbar, Tr,
@@ -74,6 +75,25 @@ export default function AtRiskPage() {
       <PageHeader
         title="At-Risk Students"
         description="Students approaching or exceeding absence thresholds."
+        actions={
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={rows.length === 0}
+            onClick={() =>
+              exportRowsToCsv('at-risk-students.csv', rows, [
+                { header: 'Student', value: (r) => r.student?.user.name ?? r.studentId },
+                { header: 'Subject Code', value: (r) => r.subject?.code ?? '' },
+                { header: 'Subject', value: (r) => r.subject?.name ?? r.subjectId },
+                { header: 'Level', value: 'warningLevel' },
+                { header: 'Absences', value: 'absenceCount' },
+                { header: 'Triggered', value: (r) => new Date(r.triggeredAt).toISOString() },
+              ])
+            }
+          >
+            <Download className="h-3.5 w-3.5" /> Export CSV
+          </Button>
+        }
       />
 
       {/* Toolbar — filter chips inline; counts taken from the unfiltered set. */}
@@ -186,7 +206,8 @@ function AlertComposer({
   async function send() {
     setBusy(true);
     try {
-      await api.post('/notifications', {
+      await api.post('/notifications/send', {
+        type: 'at_risk_alert',
         title,
         body,
         targetType: 'user',

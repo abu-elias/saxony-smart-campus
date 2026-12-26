@@ -7,7 +7,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   LayoutDashboard, Users, GraduationCap, Building2, BookOpen,
   Layers, CalendarRange, ClipboardCheck, AlertTriangle, Bell, BarChart3,
-  ChevronLeft, Sparkles, Settings, Shield, History, UserSquare,
+  ChevronLeft, Sparkles, Settings, Shield, History, UserSquare, FileCheck2,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useT } from '@/i18n/i18n';
@@ -24,6 +24,7 @@ const NAV: NavItem[] = [
   { href: '/schedule', key: 'nav.schedule', icon: CalendarRange, group: 'ops' },
   { href: '/attendance', key: 'nav.attendance', icon: ClipboardCheck, group: 'ops' },
   { href: '/at-risk', key: 'nav.atRisk', icon: AlertTriangle, group: 'ops' },
+  { href: '/leave-requests', key: 'nav.leaveRequests', icon: FileCheck2, group: 'ops' },
   { href: '/notifications', key: 'nav.notifications', icon: Bell, group: 'ops' },
   { href: '/notifications-history', key: 'notifications.history', icon: History, group: 'ops' },
   { href: '/analytics', key: 'nav.analytics', icon: BarChart3, group: 'ops' },

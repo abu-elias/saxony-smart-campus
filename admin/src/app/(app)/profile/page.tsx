@@ -2,11 +2,11 @@
 
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { LogOut, Monitor } from 'lucide-react';
+import { LogOut, Monitor, ShieldCheck } from 'lucide-react';
 import { api } from '@/lib/api';
 import { Button, Card, Input, Label } from '@/components/ui';
 import { PageHeader } from '@/components/seu';
-import { ConfirmModal } from '@/components/modal';
+import { ConfirmModal, Modal } from '@/components/modal';
 import { useToast } from '@/components/seu/toast';
 import { useT } from '@/i18n/i18n';
 
@@ -16,7 +16,7 @@ interface MeResponse {
   email: string;
   role: string;
   phone?: string;
-  twoFactorEnabled?: boolean;
+  twoFactor?: { enabled: boolean; lastVerifiedAt?: string | null } | null;
   university?: { id: string; name: string };
 }
 
@@ -25,8 +25,13 @@ interface SessionRow {
   userAgent?: string;
   ipAddress?: string;
   createdAt: string;
-  lastUsedAt?: string;
-  current?: boolean;
+  expiresAt?: string;
+  familyId?: string;
+}
+
+interface TwoFaSetup {
+  secret: string;
+  otpauthUrl: string;
 }
 
 function unwrap<T>(res: { data: { data?: T } | T }): T {
@@ -42,6 +47,8 @@ export default function ProfilePage() {
   const [phone, setPhone] = useState('');
   const [pwdForm, setPwdForm] = useState({ current: '', next: '', confirm: '' });
   const [confirmLogoutAll, setConfirmLogoutAll] = useState(false);
+  const [twoFaSetup, setTwoFaSetup] = useState<TwoFaSetup | null>(null);
+  const [twoFaCode, setTwoFaCode] = useState('');
 
   const me = useQuery({
     queryKey: ['me'],
@@ -81,6 +88,26 @@ export default function ProfilePage() {
     onError: (e: { message?: string }) => toast.push({ title: t('errors.generic'), description: e?.message, tone: 'error' }),
   });
 
+  const startTwoFa = useMutation({
+    mutationFn: async () => unwrap<TwoFaSetup>(await api.post('/auth/admin/2fa/setup')),
+    onSuccess: (data) => {
+      setTwoFaSetup(data);
+      setTwoFaCode('');
+    },
+    onError: (e: { message?: string }) => toast.push({ title: t('errors.generic'), description: e?.message, tone: 'error' }),
+  });
+
+  const verifyTwoFa = useMutation({
+    mutationFn: async () => (await api.post('/auth/admin/2fa/verify', { code: twoFaCode.trim() })).data,
+    onSuccess: () => {
+      setTwoFaSetup(null);
+      setTwoFaCode('');
+      qc.invalidateQueries({ queryKey: ['me'] });
+      toast.push({ title: t('profile.twoFactorOn'), tone: 'success' });
+    },
+    onError: (e: { message?: string }) => toast.push({ title: t('errors.generic'), description: e?.message, tone: 'error' }),
+  });
+
   const logoutAll = useMutation({
     mutationFn: async () => (await api.delete('/me/sessions')).data,
     onSuccess: () => {
@@ -89,6 +116,8 @@ export default function ProfilePage() {
     },
     onError: (e: { message?: string }) => toast.push({ title: t('errors.generic'), description: e?.message, tone: 'error' }),
   });
+
+  const twoFactorEnabled = Boolean(me.data?.twoFactor?.enabled);
 
   return (
     <>
@@ -123,17 +152,28 @@ export default function ProfilePage() {
         <Card className="p-5">
           <h2 className="mb-4 text-sm font-semibold uppercase tracking-wide text-muted-foreground">{t('profile.security')}</h2>
           <div className="mb-4 rounded-md border border-border bg-muted/40 p-3 text-xs">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <span className="font-medium">{t('profile.twoFactor')}</span>
-              <span className={me.data?.twoFactorEnabled ? 'text-status-success' : 'text-muted-foreground'}>
-                {me.data?.twoFactorEnabled ? t('profile.twoFactorOn') : t('profile.twoFactorOff')}
+              <span className={twoFactorEnabled ? 'text-status-success font-medium' : 'text-muted-foreground'}>
+                {twoFactorEnabled ? t('profile.twoFactorOn') : t('profile.twoFactorOff')}
               </span>
             </div>
             <p className="mt-1 text-[11px] text-muted-foreground">
-              {me.data?.twoFactorEnabled
-                ? 'Two-factor authentication is currently active.'
-                : 'Enable 2FA from the Settings → Security panel (coming soon).'}
+              {twoFactorEnabled
+                ? 'Two-factor authentication is currently active for your account.'
+                : 'Protect your admin account with a TOTP authenticator app.'}
             </p>
+            {me.data?.role === 'admin' && !twoFactorEnabled && (
+              <Button
+                size="xs"
+                variant="outline"
+                className="mt-2"
+                disabled={startTwoFa.isPending}
+                onClick={() => startTwoFa.mutate()}
+              >
+                <ShieldCheck className="h-3 w-3" /> {startTwoFa.isPending ? t('common.loading') : 'Enable 2FA'}
+              </Button>
+            )}
           </div>
 
           <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t('auth.changePassword')}</h3>
@@ -177,24 +217,66 @@ export default function ProfilePage() {
               <tr>
                 <th className="px-3 py-2 text-left text-xs uppercase tracking-wide text-muted-foreground">Device</th>
                 <th className="px-3 py-2 text-left text-xs uppercase tracking-wide text-muted-foreground">IP</th>
-                <th className="px-3 py-2 text-left text-xs uppercase tracking-wide text-muted-foreground">Last used</th>
+                <th className="px-3 py-2 text-left text-xs uppercase tracking-wide text-muted-foreground">Created</th>
+                <th className="px-3 py-2 text-left text-xs uppercase tracking-wide text-muted-foreground">Expires</th>
               </tr>
             </thead>
             <tbody>
               {sessions.data?.map((s) => (
                 <tr key={s.id} className="border-t border-border/60 text-[12.5px]">
-                  <td className="px-3 py-2"><Monitor className="mr-1 inline h-3 w-3 text-muted-foreground" /> {s.userAgent ?? 'unknown'}{s.current ? ' (current)' : ''}</td>
+                  <td className="px-3 py-2"><Monitor className="mr-1 inline h-3 w-3 text-muted-foreground" /> {s.userAgent ?? 'unknown'}</td>
                   <td className="px-3 py-2 font-mono text-[11.5px] text-muted-foreground">{s.ipAddress ?? '—'}</td>
-                  <td className="px-3 py-2 text-muted-foreground">{s.lastUsedAt ? new Date(s.lastUsedAt).toLocaleString() : '—'}</td>
+                  <td className="px-3 py-2 text-muted-foreground">{s.createdAt ? new Date(s.createdAt).toLocaleString() : '—'}</td>
+                  <td className="px-3 py-2 text-muted-foreground">{s.expiresAt ? new Date(s.expiresAt).toLocaleString() : '—'}</td>
                 </tr>
               ))}
               {sessions.data && sessions.data.length === 0 && (
-                <tr><td colSpan={3} className="px-3 py-6 text-center text-xs text-muted-foreground">No active sessions.</td></tr>
+                <tr><td colSpan={4} className="px-3 py-6 text-center text-xs text-muted-foreground">No active sessions.</td></tr>
               )}
             </tbody>
           </table>
         </Card>
       </div>
+
+      <Modal
+        open={!!twoFaSetup}
+        onOpenChange={(o) => !o && setTwoFaSetup(null)}
+        title={t('profile.twoFactor')}
+        footer={
+          <>
+            <Button variant="outline" size="sm" onClick={() => setTwoFaSetup(null)}>{t('common.cancel')}</Button>
+            <Button
+              size="sm"
+              disabled={verifyTwoFa.isPending || twoFaCode.trim().length !== 6}
+              onClick={() => verifyTwoFa.mutate()}
+            >
+              {verifyTwoFa.isPending ? t('common.saving') : t('common.confirm')}
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-3 text-xs">
+          <p className="text-muted-foreground">
+            Add this secret key to your authenticator app (Google Authenticator, 1Password, Authy), then enter the 6-digit code to enable 2FA.
+          </p>
+          <div>
+            <Label htmlFor="twofa-secret">Secret key</Label>
+            <Input id="twofa-secret" readOnly value={twoFaSetup?.secret ?? ''} className="font-mono text-[12px]" />
+          </div>
+          <div>
+            <Label htmlFor="twofa-code">{t('auth.twoFactor')}</Label>
+            <Input
+              id="twofa-code"
+              inputMode="numeric"
+              maxLength={6}
+              placeholder="123456"
+              value={twoFaCode}
+              onChange={(e) => setTwoFaCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+              className="font-mono tracking-widest"
+            />
+          </div>
+        </div>
+      </Modal>
 
       <ConfirmModal
         open={confirmLogoutAll}

@@ -68,6 +68,8 @@ final _routerProvider = Provider<GoRouter>((ref) {
             subject: args['subject'] as String? ?? 'Active lecture',
             section: args['section'] as String? ?? 'Section',
             room: args['room'] as String? ?? 'Room',
+            sessionId: args['sessionId'] as String?,
+            initialQrPayload: args['qrPayload'] as String?,
           );
         },
       ),

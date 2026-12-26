@@ -8,14 +8,26 @@ import { PageHeader } from '@/components/seu';
 import { useToast } from '@/components/seu/toast';
 import { useT } from '@/i18n/i18n';
 
-interface Settings {
-  id: string;
+interface SettingsResponse {
+  universityId: string;
   name: string;
-  arabicName?: string;
-  schoolYear?: string;
-  weekStartsOn?: number;
-  defaultLateAfterMinutes?: number;
-  brandLogoUrl?: string;
+  slug: string;
+  settings: {
+    arabicName?: string | null;
+    schoolYear?: string | null;
+    weekStartsOn?: number;
+    defaultLateAfterMinutes?: number;
+    brandLogoUrl?: string | null;
+  };
+}
+
+interface SettingsForm {
+  name: string;
+  arabicName: string;
+  schoolYear: string;
+  weekStartsOn: number;
+  defaultLateAfterMinutes: number;
+  brandLogoUrl: string;
 }
 
 const dayLabels = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -24,19 +36,48 @@ export default function SettingsPage() {
   const { t } = useT();
   const qc = useQueryClient();
   const toast = useToast();
-  const [form, setForm] = useState<Settings>({ id: '', name: '' });
+  const [form, setForm] = useState<SettingsForm>({
+    name: '',
+    arabicName: '',
+    schoolYear: '',
+    weekStartsOn: 6,
+    defaultLateAfterMinutes: 15,
+    brandLogoUrl: '',
+  });
 
   const q = useQuery({
     queryKey: ['settings'],
-    queryFn: async () => (await api.get('/settings')).data.data ?? (await api.get('/settings')).data,
+    queryFn: async () => {
+      const res = await api.get('/settings');
+      return (res.data?.data ?? res.data) as SettingsResponse;
+    },
   });
 
   useEffect(() => {
-    if (q.data) setForm(q.data as Settings);
+    if (q.data) {
+      setForm({
+        name: q.data.name ?? '',
+        arabicName: q.data.settings?.arabicName ?? '',
+        schoolYear: q.data.settings?.schoolYear ?? '',
+        weekStartsOn: q.data.settings?.weekStartsOn ?? 6,
+        defaultLateAfterMinutes: q.data.settings?.defaultLateAfterMinutes ?? 15,
+        brandLogoUrl: q.data.settings?.brandLogoUrl ?? '',
+      });
+    }
   }, [q.data]);
 
   const save = useMutation({
-    mutationFn: async () => (await api.patch('/settings', form)).data,
+    mutationFn: async () =>
+      (
+        await api.patch('/settings', {
+          name: form.name,
+          arabicName: form.arabicName,
+          schoolYear: form.schoolYear,
+          weekStartsOn: Number(form.weekStartsOn),
+          defaultLateAfterMinutes: Number(form.defaultLateAfterMinutes),
+          brandLogoUrl: form.brandLogoUrl,
+        })
+      ).data,
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['settings'] });
       toast.push({ title: t('settings.saved'), tone: 'success' });

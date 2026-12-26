@@ -29,13 +29,46 @@ class _DoctorHomeScreenState extends ConsumerState<DoctorHomeScreen> {
   Future<List<_TodaySlot>> _fetch() async {
     final api = ref.read(apiProvider);
     try {
-      final r = await api.dio.get('/me/schedule/today');
+      final r = await api.dio.get('/schedule/my');
       final raw = r.data['data'] as List<dynamic>? ?? const [];
-      return raw
+      final todayDow = DateTime.now().weekday % 7; // 0=Sun … 6=Sat
+      final filtered = raw.where((e) {
+        final m = e as Map<String, dynamic>;
+        return m['dayOfWeek'] == todayDow;
+      }).toList();
+      final source = filtered.isNotEmpty ? filtered : raw;
+      return source
           .map((e) => _TodaySlot.fromJson(e as Map<String, dynamic>))
           .toList();
     } catch (_) {
       return const [];
+    }
+  }
+
+  Future<void> _startLecture(_TodaySlot slot) async {
+    final api = ref.read(apiProvider);
+    try {
+      final r = await api.dio.post('/attendance/session/start', data: {
+        'scheduleSlotId': slot.slotId,
+      });
+      final data = r.data['data'] as Map<String, dynamic>? ?? const {};
+      final session = data['session'] as Map<String, dynamic>? ?? const {};
+      final sessionId = session['id'] as String?;
+      final qrPayload = data['qrPayload'] as String?;
+      if (!mounted) return;
+      context.go('/doctor/active', extra: {
+        'sessionId': sessionId,
+        'qrPayload': qrPayload,
+        'subject': slot.subject,
+        'section': slot.section,
+        'room': slot.room,
+        'slotId': slot.slotId,
+      });
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not start lecture: $e')),
+      );
     }
   }
 
@@ -97,7 +130,10 @@ class _DoctorHomeScreenState extends ConsumerState<DoctorHomeScreen> {
                     ...slots.indexed.map(
                       (e) => Padding(
                         padding: const EdgeInsets.only(bottom: 10),
-                        child: _LectureRow(slot: e.$2)
+                        child: _LectureRow(
+                          slot: e.$2,
+                          onStart: () => _startLecture(e.$2),
+                        )
                             .animate()
                             .fadeIn(delay: (60 * e.$1).ms)
                             .slideY(begin: .15, end: 0),
@@ -148,8 +184,9 @@ class _TodaySlot {
 }
 
 class _LectureRow extends StatelessWidget {
-  const _LectureRow({required this.slot});
+  const _LectureRow({required this.slot, required this.onStart});
   final _TodaySlot slot;
+  final VoidCallback onStart;
 
   @override
   Widget build(BuildContext context) {
@@ -202,12 +239,7 @@ class _LectureRow extends StatelessWidget {
               backgroundColor: SeuColors.red,
               foregroundColor: SeuColors.white,
             ),
-            onPressed: () => context.go('/doctor/active', extra: {
-              'subject': slot.subject,
-              'section': slot.section,
-              'room': slot.room,
-              'slotId': slot.slotId,
-            }),
+            onPressed: onStart,
             icon: const Icon(Icons.play_arrow_rounded, size: 18),
             label: Text(s.t('doctor.startLecture')),
           ),
