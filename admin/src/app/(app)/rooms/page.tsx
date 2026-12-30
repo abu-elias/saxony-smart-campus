@@ -18,7 +18,7 @@ type Room = {
 
 interface RoomForm {
   name: string;
-  type: 'lecture_hall' | 'lab' | 'tutorial_room' | 'auditorium';
+  type: 'lecture' | 'lab' | 'hall';
   capacity: number;
   building?: string;
   floor?: number;
@@ -29,7 +29,7 @@ interface RoomForm {
 }
 
 const empty: RoomForm = {
-  name: '', type: 'lecture_hall', capacity: 30, gpsEnabled: true,
+  name: '', type: 'lecture', capacity: 30, gpsEnabled: true,
 };
 
 export default function RoomsPage() {
@@ -172,10 +172,9 @@ export default function RoomsPage() {
           <div>
             <Label htmlFor="type">{t('rooms.type')}</Label>
             <Select id="type" value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value as RoomForm['type'] })}>
-              <option value="lecture_hall">Lecture Hall</option>
+              <option value="lecture">Lecture</option>
               <option value="lab">Lab</option>
-              <option value="tutorial_room">Tutorial</option>
-              <option value="auditorium">Auditorium</option>
+              <option value="hall">Hall</option>
             </Select>
           </div>
           <div>

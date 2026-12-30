@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'core/auth_state.dart';
 import 'core/locale_provider.dart';
 import 'core/notifications.dart';
+import 'core/offline_cache.dart';
 import 'features/attendance/history_screen.dart';
 import 'features/attendance/scan_screen.dart';
 import 'features/auth/login_screen.dart';
@@ -20,8 +21,9 @@ import 'features/student/home_screen.dart';
 import 'theme/app_theme.dart';
 import 'widgets/seu/seu_bottom_nav.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await OfflineCache.init();
   runApp(const ProviderScope(child: SmartCampusApp()));
 }
 

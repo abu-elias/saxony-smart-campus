@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
 
-enum AttendanceTone { present, late, absent, warning1, warning2, deprivation }
+enum AttendanceTone { present, late, absent, excused, warning1, warning2, deprivation }
 
 /// Compact status pill mirroring the web `<StatusBadge>` component.
 class StatusChip extends StatelessWidget {
@@ -31,6 +31,12 @@ class StatusChip extends StatelessWidget {
           SeuColors.danger,
           Icons.cancel_outlined,
           'Absent',
+        ),
+      AttendanceTone.excused => (
+          SeuColors.info.withOpacity(0.12),
+          SeuColors.info,
+          Icons.info_outline,
+          'Excused',
         ),
       AttendanceTone.warning1 => (
           SeuColors.gold.withOpacity(0.20),

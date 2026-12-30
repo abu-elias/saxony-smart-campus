@@ -9,7 +9,12 @@ import '../../theme/app_theme.dart';
 final notificationsProvider = FutureProvider<List<dynamic>>((ref) async {
   final api = ref.read(apiProvider);
   final r = await api.dio.get('/notifications');
-  return r.data['data']['items'] as List<dynamic>;
+  final raw = r.data['data'];
+  return raw is List<dynamic>
+      ? raw
+      : (raw is Map<String, dynamic> && raw['items'] is List<dynamic>
+          ? raw['items'] as List<dynamic>
+          : const <dynamic>[]);
 });
 
 enum _NotifKind { general, postponed, cancelled, warning }
@@ -30,7 +35,9 @@ class NotificationsScreen extends ConsumerWidget {
     final map = <String, List<Map<String, dynamic>>>{};
     for (final raw in items) {
       final n = raw as Map<String, dynamic>;
-      final dt = DateTime.tryParse(n['createdAt']?.toString() ?? '') ??
+      final dt = DateTime.tryParse(
+            (n['sentAt'] ?? n['createdAt'])?.toString() ?? '',
+          ) ??
           DateTime.now();
       final key = fmt.format(dt);
       map.putIfAbsent(key, () => []).add(n);
@@ -46,7 +53,12 @@ class NotificationsScreen extends ConsumerWidget {
         title: const Text('Notifications'),
         actions: [
           TextButton(
-            onPressed: () {},
+            onPressed: () async {
+              try {
+                await ref.read(apiProvider).dio.put('/notifications/read-all');
+                ref.invalidate(notificationsProvider);
+              } catch (_) {/* ignore */}
+            },
             child: const Text('Mark all read',
                 style: TextStyle(color: SeuColors.gold)),
           ),

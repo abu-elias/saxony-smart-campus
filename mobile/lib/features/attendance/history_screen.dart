@@ -4,8 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/auth_state.dart';
+import '../../core/offline_cache.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/seu/attendance_ring.dart';
+import '../../widgets/seu/offline_banner.dart';
 import '../../widgets/seu/status_chip.dart';
 
 class _SubjectSummary {
@@ -29,8 +31,25 @@ final historyProvider = FutureProvider<List<_SubjectSummary>>((ref) async {
   final user = ref.read(authProvider);
   if (user == null) return const [];
   final api = ref.read(apiProvider);
-  final r = await api.dio.get('/attendance/student/${user.id}');
-  final items = r.data['data']['items'] as List<dynamic>;
+  final cacheKey = 'attendance_history_${user.id}';
+  List<dynamic> items;
+  try {
+    final r = await api.dio.get('/attendance/student/${user.id}');
+    final raw = r.data['data'];
+    items = raw is List<dynamic>
+        ? raw
+        : (raw is Map<String, dynamic> && raw['items'] is List<dynamic>
+            ? raw['items'] as List<dynamic>
+            : const <dynamic>[]);
+    await OfflineCache.writeList(cacheKey, items);
+  } catch (_) {
+    final cached = OfflineCache.readList(cacheKey);
+    if (cached != null) {
+      items = cached;
+    } else {
+      rethrow;
+    }
+  }
   final bySubject = <String, List<_HistoryEntry>>{};
   for (final raw in items) {
     final m = raw as Map<String, dynamic>;
@@ -43,6 +62,7 @@ final historyProvider = FutureProvider<List<_SubjectSummary>>((ref) async {
     final tone = switch (status) {
       'present' => AttendanceTone.present,
       'late' => AttendanceTone.late,
+      'excused' => AttendanceTone.excused,
       _ => AttendanceTone.absent,
     };
     bySubject
@@ -70,36 +90,43 @@ class HistoryScreen extends ConsumerWidget {
     final async = ref.watch(historyProvider);
     return Scaffold(
       appBar: AppBar(title: const Text('Attendance history')),
-      body: async.when(
-        data: (subjects) {
-          if (subjects.isEmpty) {
-            return Center(
-              child: Text(
-                'No attendance records yet.',
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: SeuColors.gray,
+      body: Column(
+        children: [
+          const OfflineBanner(),
+          Expanded(
+            child: async.when(
+              data: (subjects) {
+                if (subjects.isEmpty) {
+                  return Center(
+                    child: Text(
+                      'No attendance records yet.',
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                            color: SeuColors.gray,
+                          ),
                     ),
+                  );
+                }
+                return RefreshIndicator(
+                  color: SeuColors.red,
+                  onRefresh: () async => ref.invalidate(historyProvider),
+                  child: ListView.builder(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+                    itemCount: subjects.length,
+                    itemBuilder: (_, i) =>
+                        _SubjectCard(summary: subjects[i]).animate().fadeIn(
+                              delay: Duration(milliseconds: i * 40),
+                              duration: const Duration(milliseconds: 280),
+                            ),
+                  ),
+                );
+              },
+              loading: () => const Center(
+                child: CircularProgressIndicator(color: SeuColors.red),
               ),
-            );
-          }
-          return RefreshIndicator(
-            color: SeuColors.red,
-            onRefresh: () async => ref.invalidate(historyProvider),
-            child: ListView.builder(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-              itemCount: subjects.length,
-              itemBuilder: (_, i) =>
-                  _SubjectCard(summary: subjects[i]).animate().fadeIn(
-                        delay: Duration(milliseconds: i * 40),
-                        duration: const Duration(milliseconds: 280),
-                      ),
+              error: (e, _) => Center(child: Text('Error: $e')),
             ),
-          );
-        },
-        loading: () => const Center(
-          child: CircularProgressIndicator(color: SeuColors.red),
-        ),
-        error: (e, _) => Center(child: Text('Error: $e')),
+          ),
+        ],
       ),
     );
   }

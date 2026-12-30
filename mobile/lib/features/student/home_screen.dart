@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/auth_state.dart';
+import '../../core/offline_cache.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/seu/bento_tile.dart';
 import '../../widgets/seu/lecture_card.dart';
@@ -30,15 +31,24 @@ class _Lecture {
 }
 
 final _todayProvider = FutureProvider<List<_Lecture>>((ref) async {
-  // Best-effort fetch of today's slots; falls back to empty list rather than
-  // exploding if the endpoint isn't yet implemented for the student role.
   final api = ref.read(apiProvider);
+  List<dynamic> slots;
   try {
     final r = await api.dio.get('/schedule/my');
-    final slots = r.data['data']['slots'] as List<dynamic>;
+    final raw = r.data['data'];
+    slots = raw is List<dynamic>
+        ? raw
+        : (raw is Map<String, dynamic> && raw['slots'] is List<dynamic>
+            ? raw['slots'] as List<dynamic>
+            : const <dynamic>[]);
+    await OfflineCache.writeList('schedule_my', slots);
+  } catch (_) {
+    slots = OfflineCache.readList('schedule_my') ?? const <dynamic>[];
+  }
+  try {
     final now = DateTime.now();
     final today = now.weekday % 7; // Sun=0..Sat=6 in our convention
-    final accents = const [
+    const accents = [
       SeuColors.red,
       SeuColors.gold,
       SeuColors.info,
@@ -59,12 +69,15 @@ final _todayProvider = FutureProvider<List<_Lecture>>((ref) async {
             int.parse(parts[0]), int.parse(parts[1]));
       }
 
+      final doctor = s['doctor'] as Map<String, dynamic>?;
+      final doctorUser = doctor?['user'] as Map<String, dynamic>?;
+
       return _Lecture(
         subject: s['subject']?['name'] as String? ?? '—',
         start: parse(startStr),
         end: parse(endStr),
         room: s['room']?['name'] as String? ?? '',
-        doctor: s['doctor']?['name'] as String? ?? '',
+        doctor: doctorUser?['name'] as String? ?? doctor?['name'] as String? ?? '',
         accent: accents[e.key % accents.length],
       );
     }).toList();

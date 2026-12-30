@@ -2,8 +2,9 @@
 
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { Download, Pencil, Plus, Trash2 } from 'lucide-react';
 import { api, unwrapPaginated } from '@/lib/api';
+import { downloadCsv } from '@/lib/export-csv';
 import { Button, Input, Label, Select, Td, Th, Toolbar, Tr } from '@/components/ui';
 import { EmptyState, PageHeader, TableSkeleton } from '@/components/seu';
 import { Modal, ConfirmModal } from '@/components/modal';
@@ -11,20 +12,20 @@ import { useToast } from '@/components/seu/toast';
 import { useT } from '@/i18n/i18n';
 
 type Subject = {
-  id: string; code: string; name: string; type: 'lecture' | 'lab' | 'tutorial';
+  id: string; code: string; name: string; type: 'theory' | 'practical' | 'mixed';
   hoursPerWeek?: number; faculty?: string;
 };
 
 interface SubjectForm {
   code: string;
   name: string;
-  type: 'lecture' | 'lab' | 'tutorial';
+  type: 'theory' | 'practical' | 'mixed';
   faculty?: string;
   hoursPerWeek?: number;
   maxRoomCapacity?: number;
 }
 
-const empty: SubjectForm = { code: '', name: '', type: 'lecture' };
+const empty: SubjectForm = { code: '', name: '', type: 'theory' };
 
 export default function SubjectsPage() {
   const { t } = useT();
@@ -33,6 +34,19 @@ export default function SubjectsPage() {
   const [modal, setModal] = useState<{ open: boolean; editing?: Subject }>({ open: false });
   const [form, setForm] = useState<SubjectForm>(empty);
   const [confirmDel, setConfirmDel] = useState<Subject | null>(null);
+
+  async function handleExportSubject(s: Subject) {
+    try {
+      const res = await api.get<string>(`/reports/subject/${encodeURIComponent(s.id)}`, {
+        params: { format: 'csv' },
+        responseType: 'text',
+      });
+      downloadCsv(`subject-${s.code}.csv`, typeof res.data === 'string' ? res.data : String(res.data));
+      toast.push({ title: t('common.export'), tone: 'success' });
+    } catch {
+      toast.push({ title: t('errors.generic'), tone: 'error' });
+    }
+  }
 
   const q = useQuery({
     queryKey: ['subjects'],
@@ -113,6 +127,9 @@ export default function SubjectsPage() {
                   <Td className="text-[12.5px] text-muted-foreground">{s.type}</Td>
                   <Td className="tabnum text-right text-[12.5px]">{s.hoursPerWeek ?? '—'}</Td>
                   <Td className="text-right">
+                    <button onClick={() => handleExportSubject(s)} aria-label={t('common.export')} title={t('common.export')} className="mr-1 rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground">
+                      <Download className="h-3.5 w-3.5" />
+                    </button>
                     <button onClick={() => openEdit(s)} aria-label={t('common.edit')} className="mr-1 rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground">
                       <Pencil className="h-3.5 w-3.5" />
                     </button>
@@ -152,9 +169,9 @@ export default function SubjectsPage() {
           <div>
             <Label htmlFor="type">{t('rooms.type')}</Label>
             <Select id="type" value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value as SubjectForm['type'] })}>
-              <option value="lecture">Lecture</option>
-              <option value="lab">Lab</option>
-              <option value="tutorial">Tutorial</option>
+              <option value="theory">Theory</option>
+              <option value="practical">Practical</option>
+              <option value="mixed">Mixed</option>
             </Select>
           </div>
           <div>

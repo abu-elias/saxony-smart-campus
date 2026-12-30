@@ -3,14 +3,28 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/auth_state.dart';
+import '../../core/offline_cache.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/seu/lecture_card.dart';
 import '../../widgets/seu/offline_banner.dart';
 
 final scheduleProvider = FutureProvider<List<dynamic>>((ref) async {
   final api = ref.read(apiProvider);
-  final r = await api.dio.get('/schedule/my');
-  return r.data['data']['slots'] as List<dynamic>;
+  try {
+    final r = await api.dio.get('/schedule/my');
+    final raw = r.data['data'];
+    final list = raw is List<dynamic>
+        ? raw
+        : (raw is Map<String, dynamic> && raw['slots'] is List<dynamic>
+            ? raw['slots'] as List<dynamic>
+            : const <dynamic>[]);
+    await OfflineCache.writeList('schedule_my', list);
+    return list;
+  } catch (_) {
+    final cached = OfflineCache.readList('schedule_my');
+    if (cached != null) return cached;
+    rethrow;
+  }
 });
 
 class ScheduleScreen extends ConsumerStatefulWidget {
