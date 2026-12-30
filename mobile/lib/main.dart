@@ -8,6 +8,7 @@ import 'core/locale_provider.dart';
 import 'core/notifications.dart';
 import 'core/offline_cache.dart';
 import 'features/attendance/history_screen.dart';
+import 'features/attendance/leave_requests_screen.dart';
 import 'features/attendance/scan_screen.dart';
 import 'features/auth/login_screen.dart';
 import 'features/auth/splash_screen.dart';
@@ -48,6 +49,7 @@ final _routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/login', builder: (_, __) => const LoginScreen()),
       GoRoute(path: '/forgot-password', builder: (_, __) => const ForgotPasswordScreen()),
       GoRoute(path: '/doctor/today', builder: (_, __) => const DoctorHomeScreen()),
+      GoRoute(path: '/leave-requests', builder: (_, __) => const LeaveRequestsScreen()),
       ShellRoute(
         builder: (context, state, child) => HomeShell(child: child),
         routes: [

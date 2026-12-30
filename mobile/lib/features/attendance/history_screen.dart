@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/auth_state.dart';
+import '../../core/motion.dart';
 import '../../core/offline_cache.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/seu/attendance_ring.dart';
@@ -112,11 +113,12 @@ class HistoryScreen extends ConsumerWidget {
                   child: ListView.builder(
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
                     itemCount: subjects.length,
-                    itemBuilder: (_, i) =>
-                        _SubjectCard(summary: subjects[i]).animate().fadeIn(
-                              delay: Duration(milliseconds: i * 40),
-                              duration: const Duration(milliseconds: 280),
-                            ),
+                    itemBuilder: (ctx, i) => _SubjectCard(summary: subjects[i])
+                        .maybeAnimate(
+                          ctx,
+                          (a) => a.fadeIn(duration: const Duration(milliseconds: 280)),
+                          delay: Duration(milliseconds: i * 40),
+                        ),
                   ),
                 );
               },

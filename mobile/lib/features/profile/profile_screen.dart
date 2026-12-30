@@ -105,6 +105,13 @@ class ProfileScreen extends ConsumerWidget {
             subtitle: 'Manage push, email, and in-app alerts',
             onTap: () {},
           ),
+          if (user?.role == 'student')
+            _SettingsTile(
+              leading: Icons.event_busy_outlined,
+              title: AppStrings.of(context).t('leave.title'),
+              subtitle: AppStrings.of(context).t('leave.subtitle'),
+              onTap: () => context.push('/leave-requests'),
+            ),
           _BiometricToggle(),
           const SizedBox(height: 16),
           _SectionLabel('Account'),

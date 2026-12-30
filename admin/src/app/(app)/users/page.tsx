@@ -55,7 +55,7 @@ export default function UsersPage() {
     },
     onSuccess: (res) => {
       qc.invalidateQueries({ queryKey: ['users'] });
-      const tempPwd = res?.data?.tempPassword ?? res?.tempPassword;
+      const tempPwd = res?.data?.temporaryPassword ?? res?.temporaryPassword;
       toast.push({
         title: modal.editing ? t('common.saved') : t('users.addUser'),
         description: tempPwd ? t('users.tempPassword', { pwd: tempPwd }) : undefined,
@@ -79,7 +79,7 @@ export default function UsersPage() {
   const reset = useMutation({
     mutationFn: async (id: string) => (await api.post(`/users/${id}/reset-password`)).data,
     onSuccess: (res) => {
-      const tempPwd = res?.data?.tempPassword ?? res?.tempPassword;
+      const tempPwd = res?.data?.temporaryPassword ?? res?.temporaryPassword;
       toast.push({ title: t('users.resetPassword'), description: tempPwd ? t('users.tempPassword', { pwd: tempPwd }) : undefined, tone: 'success' });
     },
     onError: (e: { message?: string }) => toast.push({ title: t('errors.generic'), description: e?.message, tone: 'error' }),

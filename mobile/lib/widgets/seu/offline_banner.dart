@@ -4,6 +4,7 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/motion.dart';
 import '../../core/strings.dart';
 import '../../theme/app_theme.dart';
 
@@ -32,7 +33,7 @@ class OfflineBanner extends ConsumerWidget {
         );
     final label = AppStrings.of(context).t('common.offline');
     return AnimatedSize(
-      duration: const Duration(milliseconds: 280),
+      duration: ReducedMotion.duration(context, const Duration(milliseconds: 280)),
       curve: Curves.easeOutCubic,
       child: online
           ? const SizedBox.shrink()

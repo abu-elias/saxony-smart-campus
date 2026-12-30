@@ -36,8 +36,10 @@ Status: **all primary text/background pairs pass AA**.
 - Web: Framer Motion respects `prefers-reduced-motion: reduce` natively —
   page fades, count-ups, and toast drains gracefully degrade to instant
   state changes.
-- Mobile: `flutter_animate` and the custom controllers do **not** auto-honour
-  `MediaQuery.of(context).disableAnimations`. **Tracked gap** below.
+- Mobile: `ReducedMotion` helper (`mobile/lib/core/motion.dart`) respects
+  `MediaQuery.maybeDisableAnimationsOf(context)` and exposes
+  `Widget.maybeAnimate(...)` and `ReducedMotion.duration(...)` (wired into
+  `OfflineBanner`, `HistoryScreen`, and `LeaveRequestsScreen`).
 
 ## Internationalisation / RTL
 
@@ -52,13 +54,14 @@ Status: **all primary text/background pairs pass AA**.
 
 ## Known gaps (planned for v1.1)
 
-- No skip-link on the admin shell yet.
-- Reduced-motion plumbing for `flutter_animate` (wrap effects in a helper
-  that no-ops when `MediaQuery.of(context).disableAnimations` is true).
 - Charts (Recharts AreaChart, BarChart) are not yet keyboard-discoverable;
   consider `<table>` fallback summarising the data.
-- Live attendance feed updates are not announced via `aria-live` —
-  screen-reader users won't hear new student arrivals.
+- Extend `ReducedMotion` / `maybeAnimate` coverage to any remaining screens
+  still calling `.animate()` directly (`splash_screen`, `doctor_home_screen`,
+  `active_session_screen`, `notifications_screen`).
+
+*(Resolved in this branch: admin shell skip-link, live attendance feed
+`aria-live="polite"`, and mobile `ReducedMotion` helper.)*
 
 ## Test checklist (manual)
 
